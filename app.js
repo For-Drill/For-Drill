@@ -356,6 +356,18 @@
     c.imgs = [null, null]; delete c.mail; delete c.sig; c.updated = Date.now(); c.num = prochainNum();
     ouvrir(c, 'infos'); saveNow();
   }
+  /* Accueil : un appui sur un devis propose de changer son statut ou de l'ouvrir */
+  var statCible = null;
+  function ouvrirStatut(q) {
+    statCible = q;
+    $('stat-s').textContent = titre(q) + ' · ' + sousTitre(q) + ' · ' + euro(calc(q).total);
+    var h = $('stat-opts'); h.textContent = '';
+    STATUTS.forEach(function (s) {
+      var b = el('button', 'btn' + (statutDe(q) === s[0] ? '' : ' sec'), s[1] + (statutDe(q) === s[0] ? ' ✓' : ''));
+      b.type = 'button'; b.dataset.st = s[0]; h.appendChild(b);
+    });
+    $('stat').hidden = false;
+  }
   function ligneDevis(q, avecSup) {
     var li = el('li', 'devis-li');
     var b = el('button', 'devis-ouvrir');
@@ -367,7 +379,7 @@
     sl.appendChild(el('span', 'badge st-' + st, libStatut(q)));
     b.appendChild(sl);
     b.appendChild(el('span', 'm', euro(s.total)));
-    b.addEventListener('click', function () { ouvrir(q); });
+    b.addEventListener('click', function () { if (avecSup) ouvrir(q); else ouvrirStatut(q); });
     li.appendChild(b);
     if (avecSup) {
       var dp = el('button', 'devis-sup', 'Dupliquer');
@@ -1201,6 +1213,16 @@
       if (s && cur) { cur.imgs[Number(s.dataset.supImg)] = null; renderPlans(); saveNow(); }
     });
     ['btn-nouveau', 'btn-nouveau2'].forEach(function (id) { $(id).addEventListener('click', function () { $('choix').hidden = false; }); });
+    $('stat').addEventListener('click', function (e) {
+      var s = e.target.closest('[data-st]');
+      if (s && statCible) {
+        statCible.statut = s.dataset.st; statCible.updated = Date.now();
+        if (cur === statCible) $('f-statut').value = statCible.statut;
+        saveNow(); $('stat').hidden = true; statCible = null; renderListes();
+      } else if (e.target.closest('#stat-ouvrir')) {
+        var q = statCible; $('stat').hidden = true; statCible = null; if (q) ouvrir(q);
+      } else if (e.target.closest('[data-fermer-stat]')) { $('stat').hidden = true; statCible = null; }
+    });
     $('choix').addEventListener('click', function (e) {
       var n = e.target.closest('[data-new]');
       if (n) {
@@ -1250,6 +1272,11 @@
     $('m-to').addEventListener('input', function (e) { if (!cur) return; majMem(); cur.mail = cur.mail || {}; cur.mail.to = e.target.value; majLienMail(); saveSoon(); });
     $('m-objet').addEventListener('input', function (e) { if (!cur) return; cur.mail = cur.mail || {}; cur.mail.objet = e.target.value; majLienMail(); saveSoon(); });
     $('m-corps').addEventListener('input', function (e) { if (!cur) return; cur.mail = cur.mail || {}; cur.mail.corps = e.target.value; majLienMail(); saveSoon(); });
+    $('m-ouvrir').addEventListener('click', function () {
+      if (!cur || statutDe(cur) !== 'brouillon') return;
+      cur.statut = 'envoye'; $('f-statut').value = 'envoye'; saveNow();
+      mailMsg('Le devis est passé en « Envoyé ». Pense à joindre le PDF dans ta messagerie.');
+    });
     $('m-copier').addEventListener('click', copierMail);
     $('m-reset').addEventListener('click', function () {
       if (!cur) return;

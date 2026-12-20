@@ -316,6 +316,16 @@
     <button class="btn sec" type="button" data-fermer-choix>Annuler</button>
   </div>
 </div>
+<div class="choix" id="stat" hidden>
+  <div class="choix-fond" data-fermer-stat></div>
+  <div class="choix-feuille" role="dialog" aria-modal="true" aria-labelledby="stat-t">
+    <h2 id="stat-t">Statut du devis</h2>
+    <p class="vide" id="stat-s" style="margin:0 0 4px"></p>
+    <div id="stat-opts" style="display:flex;flex-direction:column;gap:10px"></div>
+    <button class="btn sec" type="button" id="stat-ouvrir">Ouvrir le devis</button>
+    <button class="lien" type="button" data-fermer-stat>Fermer</button>
+  </div>
+</div>
 <div id="sg" class="dr" hidden role="dialog" aria-label="Signature">
   <div class="dr-haut">
     <button type="button" id="sg-close">Annuler</button>
