@@ -1,10 +1,10 @@
 /* Service worker : l'appli marche sans réseau une fois ouverte une première fois.
    Pour publier une mise à jour, change le numéro de VERSION ci-dessous. */
-var VERSION = 'v12';
+var VERSION = 'v13';
 var CACHE = 'devis-for-drill-' + VERSION;
 var FICHIERS = ["./", "app.js", "apple-touch-icon.png", "assets-enedis.js", "assets.js", "carte-visite.png", "catalogue-enedis.js", "catalogue.js", "draw.js", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "index.html", "jspdf-autotable.min.js", "jspdf.min.js", "logo.jpg", "manifest.webmanifest", "pdf-annexe.js", "pdf-enedis.js", "pdf.js", "qr-yoann.svg", "sign.js", "style.css", "xlsx.min.js"];
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FICHIERS); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.all(FICHIERS.map(function (f) { return fetch(new Request(f, { cache: 'reload' })).then(function (r) { if (!r.ok) throw new Error(f); return c.put(f, r); }); })); }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
