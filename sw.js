@@ -1,6 +1,6 @@
 /* Service worker : l'appli marche sans réseau une fois ouverte une première fois.
    Pour publier une mise à jour, change le numéro de VERSION ci-dessous. */
-var VERSION = 'v5';
+var VERSION = 'v11';
 var CACHE = 'devis-for-drill-' + VERSION;
 var FICHIERS = ["./", "app.js", "apple-touch-icon.png", "assets-enedis.js", "assets.js", "carte-visite.png", "catalogue-enedis.js", "catalogue.js", "draw.js", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "index.html", "jspdf-autotable.min.js", "jspdf.min.js", "logo.jpg", "manifest.webmanifest", "pdf-enedis.js", "pdf.js", "qr-yoann.svg", "sign.js", "style.css", "xlsx.min.js"];
 self.addEventListener('install', function (e) {

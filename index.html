@@ -107,8 +107,10 @@
         </div>
         <div class="champ" data-m="grdf"><label for="f-commande">Commande</label><input id="f-commande" autocomplete="off" placeholder="N° de commande"></div>
         <div class="champ"><label for="f-affaire">Affaire n°</label><input id="f-affaire" autocomplete="off" placeholder="N° d'affaire"></div>
-        <div class="champ" data-m="grdf"><label for="f-charge">Chargé d'affaires</label><input id="f-charge" autocomplete="off"></div>
-        <div class="champ" data-m="enedis"><label for="e-charge">Chargé d'affaires</label><select id="e-charge" data-e="charge"></select></div>
+        <div class="champ" data-m="grdf"><label for="f-chargeCl">Chargé d'affaires GRDF</label><input id="f-chargeCl" autocomplete="off" placeholder="À remplir"></div>
+        <div class="champ" data-m="grdf"><label for="f-charge">Chargé d'affaires For-Drill</label><select id="f-charge"></select></div>
+        <div class="champ" data-m="enedis"><label for="e-chargecl">Chargé d'affaires ENEDIS</label><input id="e-chargecl" data-e="chargeCl" autocomplete="off" placeholder="À remplir"></div>
+        <div class="champ" data-m="enedis"><label for="e-charge">Chargé d'affaires For-Drill</label><select id="e-charge" data-e="charge"></select></div>
         <div class="champ"><label for="f-lieu" id="lbl-lieu">Lieu</label><input id="f-lieu" autocomplete="off" placeholder="Rue, commune"></div>
         <div class="champ"><label for="f-num">N° de devis</label><input id="f-num" autocomplete="off" placeholder="FD-2026-001"></div>
         <div class="champ"><label for="f-date">Date</label><input id="f-date" type="date"></div>
@@ -294,12 +296,14 @@
     <button type="button" id="dr-ok" class="dr-ok">Enregistrer</button>
   </div>
   <div class="dr-zone"><canvas id="dr-cv"></canvas></div>
+  <p class="dr-msg" id="dr-msg" role="status" hidden></p>
   <div class="dr-texte" id="dr-texte" hidden>
     <input id="dr-texte-in" type="text" placeholder="Texte, ex. Ø 160 – 60 ml" autocomplete="off">
     <button type="button" id="dr-texte-ok" class="dr-ok">Ajouter</button>
     <button type="button" id="dr-texte-no">Annuler</button>
   </div>
   <div class="dr-bas">
+    <div id="dr-sond" class="dr-rang" hidden></div>
     <div id="dr-outils" class="dr-rang"></div>
     <div class="dr-rang2"><div id="dr-couleurs"></div><div id="dr-tailles"></div></div>
   </div>

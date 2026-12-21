@@ -267,3 +267,11 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 
 .qr-bloc{margin-top:14px;text-align:center}
 .qr-img{display:block;margin:6px auto 10px;width:280px;height:280px;max-width:100%;background:#fff;border-radius:8px}
+
+
+.dr-msg{margin:0;padding:8px 12px;font-size:.88rem;line-height:1.35;background:#151c28;color:#dbe6ff}
+.dr-msg[hidden]{display:none}
+
+.dr-rang[hidden]{display:none}
+.dr-rang button.pris{border-color:#16a34a;color:#9be7b5}
+.dr-rang button.pris.on{color:#fff}
