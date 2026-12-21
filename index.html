@@ -37,6 +37,11 @@
         <p class="vide" style="margin-top:6px">Remplis l'estimation depuis le chantier, le PDF se génère sur ton téléphone.</p>
       </div>
       <button class="btn" type="button" id="btn-nouveau">+ Nouveau devis</button>
+      <div class="bloc relance" id="relance-accueil" hidden>
+        <h2>À relancer</h2>
+        <p class="vide" id="relance-txt"></p>
+        <ul class="liste" id="relance-liste"></ul>
+      </div>
       <div class="bloc" id="recap-accueil" hidden>
         <h2>Récapitulatif</h2>
         <table class="tab-recap">
@@ -106,6 +111,7 @@
           <div class="fixe" style="margin-top:10px"><span class="et">Séries</span><span class="val">Forage S7000 2024A · Détection S4650 - 2021A</span></div>
         </div>
         <div class="champ" data-m="grdf"><label for="f-commande">Commande</label><input id="f-commande" autocomplete="off" placeholder="N° de commande"></div>
+        <div class="champ"><label for="f-client">Client</label><select id="f-client"></select><p class="vide" id="f-client-info" style="font-size:.85rem" hidden></p></div>
         <div class="champ"><label for="f-affaire">Affaire n°</label><input id="f-affaire" autocomplete="off" placeholder="N° d'affaire"></div>
         <div class="champ" data-m="grdf"><label for="f-chargeCl">Chargé d'affaires GRDF</label><input id="f-chargeCl" autocomplete="off" placeholder="À remplir"></div>
         <div class="champ" data-m="grdf"><label for="f-charge">Chargé d'affaires For-Drill</label><select id="f-charge"></select></div>
@@ -180,6 +186,19 @@
             <button class="btn sec petit" type="button" data-sup-img="1" hidden>Retirer</button>
           </div>
         </div>
+        <div class="bloc" id="photos-bloc">
+          <h2>Photos du chantier <span class="vide" id="ph-n" style="font-size:.9rem"></span></h2>
+          <p class="vide">Elles s'ajoutent à la fin du PDF, 4 par page, avec leur légende. 6 photos au maximum.</p>
+          <div class="photos-grille" id="photos-liste"></div>
+          <div class="acts">
+            <label class="btn sec petit" for="ph-cam" style="cursor:pointer">Prendre une photo</label>
+            <input id="ph-cam" type="file" accept="image/*" capture="environment">
+            <label class="btn sec petit" for="ph-gal" style="cursor:pointer">Ajouter des photos</label>
+            <input id="ph-gal" type="file" accept="image/*" multiple>
+          </div>
+          <label class="coche" id="ph-pdf-ligne" hidden><input type="checkbox" id="ph-pdf" checked> Joindre les photos au PDF</label>
+          <p class="vide" id="ph-msg" role="status" hidden></p>
+        </div>
       </div>
 
       <div class="panneau" id="p-recap" role="tabpanel">
@@ -213,6 +232,30 @@
           <button class="lien" type="button" id="m-reset">Remettre le texte automatique</button>
           <p class="msg" id="m-msg" role="status" hidden></p>
         </div>
+      </div>
+    </section>
+
+    <!-- Clients -->
+    <section class="vue" id="v-clients" aria-label="Fiches clients">
+      <button class="lien" type="button" data-vue="entreprise">‹ Entreprise</button>
+      <h1>Fiches clients</h1>
+      <p class="vide">Dans un devis, le menu « Client » remplit le chargé d'affaires du client et l'adresse du mail.</p>
+      <div class="bloc">
+        <h2 id="cl-titre">Nouveau client</h2>
+        <div class="champ"><label for="cl-nom">Nom du client</label><input id="cl-nom" autocomplete="off" placeholder="Ex. GRDF AURA, ENEDIS Bourgogne"></div>
+        <div class="champ" style="margin-top:10px"><label for="cl-charge">Chargé d'affaires</label><input id="cl-charge" autocomplete="off" placeholder="Nom du contact"></div>
+        <div class="champ" style="margin-top:10px"><label for="cl-mail">E-mail</label><input id="cl-mail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+        <div class="champ" style="margin-top:10px"><label for="cl-tel">Téléphone</label><input id="cl-tel" type="tel" inputmode="tel" autocomplete="off"></div>
+        <div class="acts" style="margin-top:12px">
+          <button class="btn petit" type="button" id="cl-enreg">Enregistrer</button>
+          <button class="btn sec petit" type="button" id="cl-annule" hidden>Annuler</button>
+        </div>
+        <p class="msg" id="cl-msg" role="status" hidden style="margin-top:10px"></p>
+      </div>
+      <div class="bloc" style="margin-top:14px">
+        <h2>Mes clients</h2>
+        <ul class="cl-liste" id="cl-liste"></ul>
+        <p class="vide" id="cl-vide">Aucun client enregistré.</p>
       </div>
     </section>
 
@@ -262,7 +305,8 @@
         <img class="qr-img" src="qr-yoann.svg" alt="QR code de la carte de contact de Yoann Vidoni" width="280" height="280">
         <p class="vide">Scanne avec l'appareil photo du téléphone : la fiche contact (nom, mobile, standard, e-mail, adresse) s'ajoute en un geste.</p>
       </div>
-      <button class="btn sec" type="button" data-vue="tarifs" style="margin-top:14px">Modifier les tarifs</button>
+      <button class="btn sec" type="button" data-vue="clients" style="margin-top:14px">Fiches clients</button>
+      <button class="btn sec" type="button" data-vue="tarifs" style="margin-top:10px">Modifier les tarifs</button>
       <div class="devise">Un partenariat sans obstacles</div>
     </section>
   </main>
@@ -284,6 +328,7 @@
 <script src="catalogue-enedis.js"></script>
 <script src="assets.js"></script>
 <script src="assets-enedis.js"></script>
+<script src="pdf-annexe.js"></script>
 <script src="pdf.js"></script>
 <script src="pdf-enedis.js"></script>
 

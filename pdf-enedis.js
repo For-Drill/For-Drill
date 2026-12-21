@@ -56,7 +56,7 @@
       ['N° Marché :', DATA.forage.marche],
       ['Commune :', quote.lieu || ''],
       ['N° Affaire :', quote.affaire || ''],
-      ["Chargé d'affaires :", e.charge || ''],
+      ["Chargé d'affaires :", (e.chargeCl != null ? e.chargeCl : e.charge) || ''],
       ['Série :', S.serie],
       ['Date :', P.fmtDate(quote.date)],
       ['N° Devis :', quote.num || '']
@@ -200,6 +200,7 @@
     if (T.detection.lines) keys.push('detection');
     if (!keys.length) keys.push('forage');
     keys.forEach(function (k, i) { if (i) doc.addPage(); drawEstimate(doc, k, quote, DATA, assets); });
+    if (root.FD_ANNEXE) root.FD_ANNEXE.ajouter(doc, quote, { top: 14, bottom: 20, bleu: [47, 85, 151] });
     var n = doc.getNumberOfPages(), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
     for (var p = 1; p <= n; p++) {
       doc.setPage(p);

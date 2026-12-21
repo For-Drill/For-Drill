@@ -98,16 +98,18 @@
     var H = doc.internal.pageSize.getHeight();
     var TOP = 28, BOTTOM = 20;
 
+    function prenomNom(c) { var m = String(c || '').split(' '); if (m.length > 1) m.unshift(m.pop()); return m.join(' '); }
     // Bloc d'informations
     var info = [
       ['Titulaire :', 'FOR-DRILL N°60027680'],
       ['Marché :', 'D40BTGACG0 - SE AURA & PACA forage dirigé complexe'],
       ['Commande :', quote.commande || ''],
       ['Affaire n° :', quote.affaire || ''],
-      ["Chargé d'affaires :", quote.charge || ''],
+      ["Chargé d'affaires :", (quote.chargeCl != null ? quote.chargeCl : quote.charge) || ''],
       ['Lieu :', quote.lieu || ''],
-      ['Devis n° :', quote.num || '']
-    ].filter(function (r) { return r[0] !== 'Devis n° :' || r[1]; }).map(function (r) { return [clean(r[0]), clean(r[1])]; });
+      ['Devis n° :', quote.num || ''],
+      ["Chargé For-Drill :", quote.chargeCl != null ? prenomNom(quote.charge) : '']
+    ].filter(function (r) { return (r[0] !== 'Devis n° :' && r[0] !== "Chargé For-Drill :") || r[1]; }).map(function (r) { return [clean(r[0]), clean(r[1])]; });
     doc.autoTable({
       startY: TOP, body: info, theme: 'grid',
       margin: { left: 10, right: 10, top: TOP, bottom: BOTTOM },
@@ -218,6 +220,7 @@
       signatureBlock(doc, y, quote.sig);
     }
 
+    if (root.FD_ANNEXE) root.FD_ANNEXE.ajouter(doc, quote, { top: TOP, bottom: BOTTOM, bleu: BLEU });
     var n = doc.getNumberOfPages();
     for (var p = 1; p <= n; p++) {
       doc.setPage(p);

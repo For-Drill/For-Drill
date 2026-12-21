@@ -6,8 +6,8 @@
   var FE = window.FD_ENE;
   var KEY = 'fd-grdf-devis-v1';
   var KEY_CUR = 'fd-grdf-cur';
-  var VUES = ['accueil', 'devis', 'bilan', 'editeur', 'entreprise', 'tarifs'];
-  var ONGLET_NAV = { accueil: 'accueil', devis: 'devis', bilan: 'bilan', editeur: 'devis', entreprise: 'entreprise', tarifs: 'entreprise' };
+  var VUES = ['accueil', 'devis', 'bilan', 'editeur', 'entreprise', 'tarifs', 'clients'];
+  var ONGLET_NAV = { accueil: 'accueil', devis: 'devis', bilan: 'bilan', editeur: 'devis', entreprise: 'entreprise', tarifs: 'entreprise', clients: 'entreprise' };
 
   /* Barème ENEDIS à plat : feuille Forage puis feuille Détection */
   var CAT_E = (function () {
@@ -32,7 +32,7 @@
     intro: 'Suite à votre demande, vous trouverez ci-dessous une estimation de coût :',
     nb1: 'de 1', objet: 'étude de faisabilité', nb2: 'de 1', diam: 'PEHD Ø 160 mm', longueur: 60,
     cloture: "Je reste disponible pour toute information complémentaire et reste dans l'attente de votre bon de commande.",
-    imgTitre: 'Vue du projet de forage', charge: 'VIDONI Yoann', zone: 'HZU', prixForage: 0.98, prixDetection: 1.1
+    imgTitre: 'Vue du projet de forage', charge: 'VIDONI Yoann', chargeCl: '', zone: 'HZU', prixForage: 0.98, prixDetection: 1.1
   };
   var PRIX_ZONE = { AFC: { HZU: 0.98, EZU: 1.03 }, AUVERGNE: { HZU: 0.98, EZU: 1.03 }, CVL: { HZU: 0.98, EZU: 1.03 }, PDL: { HZU: 0.98, EZU: 1.03 } };
   function prixZone(q, z) { return (PRIX_ZONE[regionDe(q)] || PRIX_ZONE.AFC)[z]; }
@@ -182,6 +182,195 @@
     }
   }
 
+  /* ---------- Chargés d'affaires ---------- */
+  /* « Chargé d'affaires » sous le n° d'affaire : champ libre (chargeCl).
+     « Chargé d'affaires For-Drill » au-dessus du tableau : Yoann, Yannick ou Thibault (charge). */
+  function nomUsuel(c) {
+    if (!c) return '';
+    var m = String(c).split(' ');
+    if (OPTS.charge.indexOf(c) >= 0 && m.length > 1) { var p = m.pop(); m.unshift(p); return m.join(' '); }
+    return c;
+  }
+  function dansListe(c) {
+    var cle = function (x) { return String(x || '').toLowerCase().split(/\s+/).filter(Boolean).sort().join(' '); };
+    var r = ''; OPTS.charge.forEach(function (o) { if (cle(o) === cle(c)) r = o; });
+    return r;
+  }
+
+  /* ---------- Photos du chantier (annexe du PDF) ---------- */
+  var MAX_PHOTOS = 6;
+  function phMsg(t) { var m = $('ph-msg'); m.textContent = t; m.hidden = !t; }
+  function renderPhotos() {
+    var host = $('photos-liste'); host.textContent = '';
+    var l = (cur && cur.photos) || [];
+    l.forEach(function (p, i) {
+      var f = el('figure', 'ph');
+      var im = document.createElement('img'); im.src = p.data; im.alt = 'Photo ' + (i + 1); f.appendChild(im);
+      var inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 60; inp.placeholder = 'Légende (facultatif)'; inp.value = p.leg || '';
+      inp.dataset.phLeg = String(i); inp.setAttribute('aria-label', 'Légende de la photo ' + (i + 1)); f.appendChild(inp);
+      var b = el('button', 'devis-sup', 'Retirer'); b.type = 'button'; b.dataset.phSup = String(i); f.appendChild(b);
+      host.appendChild(f);
+    });
+    $('ph-n').textContent = l.length ? '(' + l.length + '/' + MAX_PHOTOS + ')' : '';
+    $('ph-pdf').checked = !cur || cur.photosPdf !== false;
+    $('ph-pdf-ligne').hidden = !l.length;
+  }
+  function lirePhotos(files) {
+    phMsg('');
+    var q = cur; if (!q) return;
+    var liste = Array.prototype.slice.call(files || []);
+    q.photos = q.photos || [];
+    var place = MAX_PHOTOS - q.photos.length;
+    if (place <= 0) { phMsg('6 photos au maximum : retire-en une pour en ajouter.'); return; }
+    if (liste.length > place) { phMsg('Seules les ' + place + ' premières photos ont été ajoutées (6 au maximum).'); liste = liste.slice(0, place); }
+    (function suite(i) {
+      if (i >= liste.length) { if (cur === q) renderPhotos(); saveNow(); return; }
+      var url = URL.createObjectURL(liste[i]), img = new Image();
+      img.onload = function () {
+        var s = Math.min(1, 1100 / Math.max(img.width, img.height));
+        var c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        q.photos.push({ data: c.toDataURL('image/jpeg', 0.72), w: c.width, h: c.height, leg: '' });
+        suite(i + 1);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); suite(i + 1); };
+      img.src = url;
+    })(0);
+  }
+
+  /* ---------- Devis envoyés : rappel et relance ---------- */
+  var JOURS_RELANCE = 15;
+  function poserStatut(q, s) { q.statut = s; if (s === 'envoye') q.envoyeLe = Date.now(); }
+  function joursEnvoye(q) { var t = q.envoyeLe || q.updated || 0; return t ? Math.floor((Date.now() - t) / 86400000) : 0; }
+  function majRelances() {
+    var bloc = $('relance-accueil'); if (!bloc) return;
+    var l = quotes.filter(function (q) { return statutDe(q) === 'envoye' && joursEnvoye(q) >= JOURS_RELANCE; })
+      .sort(function (a, b) { return (a.envoyeLe || a.updated || 0) - (b.envoyeLe || b.updated || 0); });
+    bloc.hidden = !l.length;
+    var ul = $('relance-liste'); ul.textContent = '';
+    if (!l.length) return;
+    $('relance-txt').textContent = l.length + (l.length > 1 ? ' devis envoyés' : ' devis envoyé') + ' depuis plus de ' + JOURS_RELANCE + ' jours, sans réponse notée. Touche un devis pour le passer en Accepté ou Refusé, ou « Relancer » pour préparer le mail.';
+    l.slice(0, 5).forEach(function (q) {
+      var li = ligneDevis(q, false);
+      var s = li.querySelector('.s'); if (s) s.appendChild(document.createTextNode(' · envoyé il y a ' + joursEnvoye(q) + ' j'));
+      var ac = el('div', 'devis-acts'), b = el('button', 'devis-sup', 'Relancer'); b.type = 'button';
+      b.addEventListener('click', function () { relancer(q); });
+      ac.appendChild(b); li.appendChild(ac); ul.appendChild(li);
+    });
+    if (l.length > 5) { var m = el('li', 'vide', 'et ' + (l.length - 5) + ' autre' + (l.length - 5 > 1 ? 's' : '') + ' : voir la liste Devis, filtre « Envoyé ».'); ul.appendChild(m); }
+  }
+  function relancer(q) {
+    ouvrir(q, 'recap');
+    var ref = [];
+    if (cur.affaire) ref.push('affaire ' + cur.affaire);
+    if (cur.commande && model === 'grdf') ref.push('commande ' + cur.commande);
+    if (cur.lieu) ref.push((model === 'enedis' ? 'commune : ' : 'lieu : ') + cur.lieu);
+    var def = mailCorpsDefaut().split('\n'), i = def.indexOf('Cordialement,');
+    var corps = ['Bonjour,', '', "Je me permets de revenir vers vous au sujet de l'estimation envoyée il y a " + joursEnvoye(q) + ' jours' + (ref.length ? ' (' + ref.join(', ') + ')' : '') + '.', 'Avez-vous pu en prendre connaissance ? Je reste à votre disposition pour toute précision.', ''].concat(i >= 0 ? def.slice(i) : ['Cordialement,']);
+    cur.mail = cur.mail || {};
+    cur.mail.objet = 'Relance - ' + mailObjetDefaut(); cur.mail.corps = corps.join('\n');
+    renderMail(); saveSoon();
+    mailMsg('Message de relance prêt. Télécharge le PDF, joins-le dans ta messagerie, puis envoie.');
+  }
+
+  /* ---------- Fiches clients ---------- */
+  var KEY_CL = 'fd-clients-v1', clients = [], clEdit = null;
+  function clientValide(c) {
+    if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !c.id || typeof c.nom !== 'string' || !c.nom.trim()) return null;
+    return { id: c.id.slice(0, 40), nom: c.nom.trim().slice(0, 80), charge: String(c.charge || '').trim().slice(0, 80), mail: String(c.mail || '').trim().slice(0, 120), tel: String(c.tel || '').trim().slice(0, 30) };
+  }
+  function chargerClients() {
+    try { var l = JSON.parse(localStorage.getItem(KEY_CL) || '[]'); clients = (Array.isArray(l) ? l : []).map(clientValide).filter(Boolean).slice(0, 200); } catch (e) { clients = []; }
+  }
+  function sauverClients() { try { localStorage.setItem(KEY_CL, JSON.stringify(clients)); } catch (e) {} }
+  function clientsTries() { return clients.slice().sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr'); }); }
+  function remplirClients() {
+    var s = $('f-client'), v = s.value; s.textContent = '';
+    [{ id: '', nom: '— Aucun —' }].concat(clientsTries()).forEach(function (c) { var o = document.createElement('option'); o.value = c.id; o.textContent = c.nom; s.appendChild(o); });
+    s.value = clients.some(function (c) { return c.id === v; }) ? v : '';
+  }
+  function majClientInfo() {
+    var p = $('f-client-info'), c = clients.filter(function (x) { return x.id === $('f-client').value; })[0];
+    p.textContent = '';
+    if (!clients.length) { p.textContent = 'Aucune fiche client : ajoutes-en dans Entreprise › Fiches clients.'; p.hidden = false; return; }
+    if (!c) { p.hidden = true; return; }
+    var t = [];
+    if (c.charge) t.push(c.charge);
+    if (c.mail) t.push(c.mail);
+    p.appendChild(document.createTextNode(t.join(' · ') + (t.length && c.tel ? ' · ' : '')));
+    if (c.tel) { var a = document.createElement('a'); a.href = 'tel:' + c.tel.replace(/[^\d+]/g, ''); a.textContent = c.tel; p.appendChild(a); }
+    p.hidden = !t.length && !c.tel;
+  }
+  function clMsg(t) { var m = $('cl-msg'); m.textContent = t; m.hidden = !t; }
+  function renderClients() {
+    var ul = $('cl-liste'); ul.textContent = '';
+    $('cl-vide').hidden = clients.length > 0;
+    clientsTries().forEach(function (c) {
+      var li = el('li'); li.appendChild(el('div', 'nom', c.nom));
+      var det = [c.charge, c.mail, c.tel].filter(Boolean).join(' · ');
+      if (det) li.appendChild(el('div', 'det', det));
+      var ac = el('div', 'acts');
+      var m = el('button', 'btn sec petit', 'Modifier'); m.type = 'button'; m.dataset.clMod = c.id;
+      var d = el('button', 'btn sec petit', 'Supprimer'); d.type = 'button'; d.dataset.clSup = c.id;
+      ac.appendChild(m); ac.appendChild(d); li.appendChild(ac); ul.appendChild(li);
+    });
+  }
+  function clForm(c) {
+    clEdit = c ? c.id : null;
+    $('cl-nom').value = c ? c.nom : ''; $('cl-charge').value = c ? c.charge : ''; $('cl-mail').value = c ? c.mail : ''; $('cl-tel').value = c ? c.tel : '';
+    $('cl-titre').textContent = c ? 'Modifier le client' : 'Nouveau client';
+    $('cl-enreg').textContent = c ? 'Mettre à jour' : 'Enregistrer';
+    $('cl-annule').hidden = !c;
+  }
+  function brancherPlus() {
+    ['ph-cam', 'ph-gal'].forEach(function (id) { $(id).addEventListener('change', function (e) { lirePhotos(e.target.files); e.target.value = ''; }); });
+    $('photos-liste').addEventListener('input', function (e) {
+      var i = e.target.dataset && e.target.dataset.phLeg; if (i == null || !cur || !cur.photos || !cur.photos[Number(i)]) return;
+      cur.photos[Number(i)].leg = e.target.value; saveSoon();
+    });
+    $('photos-liste').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ph-sup]'); if (!b || !cur || !cur.photos) return;
+      cur.photos.splice(Number(b.dataset.phSup), 1); phMsg(''); renderPhotos(); saveNow();
+    });
+    $('ph-pdf').addEventListener('change', function (e) { if (!cur) return; if (e.target.checked) delete cur.photosPdf; else cur.photosPdf = false; saveSoon(); });
+    $('f-client').addEventListener('change', function (e) {
+      if (!cur) return;
+      var c = clients.filter(function (x) { return x.id === e.target.value; })[0];
+      if (c) cur.clientId = c.id; else delete cur.clientId;
+      if (c && c.charge) {
+        if (model === 'enedis') { cur.e.chargeCl = c.charge; $('e-chargecl').value = c.charge; }
+        else { cur.chargeCl = c.charge; $('f-chargeCl').value = c.charge; }
+      }
+      if (c && c.mail) { cur.mail = cur.mail || {}; cur.mail.to = c.mail; }
+      majClientInfo(); saveSoon();
+    });
+    $('cl-enreg').addEventListener('click', function () {
+      var c = clientValide({ id: clEdit || 'c' + Date.now().toString(36), nom: $('cl-nom').value, charge: $('cl-charge').value, mail: $('cl-mail').value, tel: $('cl-tel').value });
+      if (!c) { clMsg('Écris au moins le nom du client.'); return; }
+      if (c.mail && !emailOk(c.mail)) { clMsg("Cette adresse e-mail n'a pas l'air valide."); return; }
+      var i = -1; clients.forEach(function (o, k) { if (o.id === c.id) i = k; });
+      if (i >= 0) clients[i] = c; else clients.push(c);
+      sauverClients(); remplirClients(); renderClients(); clForm(null);
+      clMsg(i >= 0 ? 'Client mis à jour.' : 'Client enregistré.');
+    });
+    $('cl-annule').addEventListener('click', function () { clForm(null); clMsg(''); });
+    var tSup = null;
+    $('cl-liste').addEventListener('click', function (e) {
+      var m = e.target.closest('[data-cl-mod]'), d = e.target.closest('[data-cl-sup]');
+      if (m) { var c = clients.filter(function (x) { return x.id === m.dataset.clMod; })[0]; if (c) { clForm(c); clMsg(''); $('cl-nom').focus(); } return; }
+      if (d) {
+        if (!d.classList.contains('conf')) {
+          d.classList.add('conf'); d.textContent = 'Confirmer';
+          clearTimeout(tSup); tSup = setTimeout(function () { d.classList.remove('conf'); d.textContent = 'Supprimer'; }, 4000);
+          return;
+        }
+        clients = clients.filter(function (x) { return x.id !== d.dataset.clSup; });
+        sauverClients(); remplirClients(); renderClients(); if (clEdit === d.dataset.clSup) clForm(null); clMsg('Client supprimé. Les devis déjà faits gardent leurs informations.');
+      }
+    });
+  }
+
   var quotes = [];
   var cur = null;
   var tab = 'infos';
@@ -258,7 +447,7 @@
     return 'FD-' + an + '-' + String(max + 1).padStart(3, '0');
   }
   function newQuote(m, region) {
-    var q = { id: Date.now().toString(36), model: m, commande: '', affaire: '', charge: 'Yoann VIDONI', lieu: '', date: today(), qty: {}, imgs: [null, null], updated: Date.now(), num: prochainNum() };
+    var q = { id: Date.now().toString(36), model: m, commande: '', affaire: '', charge: 'VIDONI Yoann', chargeCl: '', lieu: '', date: today(), qty: {}, imgs: [null, null], updated: Date.now(), num: prochainNum() };
     if (m === 'enedis') { q.e = JSON.parse(JSON.stringify(E_DEFAUT)); q.region = region === 'AUVERGNE' || region === 'CVL' || region === 'PDL' ? region : 'AFC'; }
     return q;
   }
@@ -294,6 +483,7 @@
     if (nom === 'accueil' || nom === 'devis') renderListes();
     if (nom === 'bilan') renderBilan();
     if (nom === 'tarifs') renderTarifs();
+    if (nom === 'clients') renderClients();
     $('principal').scrollTop = 0;
     try { history.replaceState(null, '', '#' + nom); } catch (e) {}
   }
@@ -324,6 +514,7 @@
     }
     majRappel();
     majRecapAccueil();
+    majRelances();
   }
   function majRecapAccueil() {
     var bloc = $('recap-accueil'); if (!bloc) return;
@@ -353,7 +544,7 @@
     var c = JSON.parse(JSON.stringify(q));
     c.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 4);
     c.affaire = ''; c.commande = ''; c.date = today(); c.statut = 'brouillon';
-    c.imgs = [null, null]; delete c.mail; delete c.sig; c.updated = Date.now(); c.num = prochainNum();
+    c.imgs = [null, null]; c.photos = []; delete c.photosPdf; delete c.envoyeLe; delete c.mail; delete c.sig; c.updated = Date.now(); c.num = prochainNum();
     ouvrir(c, 'infos'); saveNow();
   }
   /* Accueil : un appui sur un devis propose de changer son statut ou de l'ouvrir */
@@ -426,7 +617,13 @@
     majHintZone();
     $('f-commande').value = q.commande || '';
     $('f-affaire').value = q.affaire || '';
+    if (model === 'grdf' && q.chargeCl === undefined) { q.chargeCl = q.charge || ''; q.charge = dansListe(q.charge); }
+    /* Le champ du client ne reprend jamais un des chargés For-Drill (Yoann, Yannick, Thibault) */
+    if (model === 'grdf' && dansListe(q.chargeCl)) q.chargeCl = '';
     $('f-charge').value = q.charge || '';
+    $('f-chargeCl').value = q.chargeCl || '';
+    $('f-client').value = q.clientId && clients.some(function (c) { return c.id === q.clientId; }) ? q.clientId : '';
+    majClientInfo();
     $('f-lieu').value = q.lieu || '';
     $('f-date').value = q.date || today();
     $('f-statut').value = statutDe(q);
@@ -435,6 +632,9 @@
     $('f-notes').value = q.notes || '';
     renderSig();
     if (model === 'enedis') {
+      /* Devis faits avant la séparation des deux champs : le nom sous le n° d'affaire était celui du choix unique */
+      if (q.e.chargeCl === undefined) q.e.chargeCl = q.e.charge || '';
+      if (dansListe(q.e.chargeCl)) q.e.chargeCl = '';
       document.querySelectorAll('[data-e]').forEach(function (f) {
         var v = q.e[f.dataset.e];
         if (v == null) v = E_DEFAUT[f.dataset.e];
@@ -652,6 +852,7 @@
       slot.querySelector('label').textContent = im ? "Remplacer l'image" : 'Ajouter une image';
       var dd = slot.querySelector('[data-dessin]'); if (dd) dd.hidden = !im;
     });
+    renderPhotos();
     majCarte();
   }
   var carteGps = null;
@@ -936,7 +1137,7 @@
       [['forage', 'Forage', T.forage], ['detection', 'Détection', T.detection]].forEach(function (s) {
         var key = s[0], st = s[2];
         if (!st.lines) return;
-        var aoa = [['ESTIMATION ENEDIS - ' + regionDe(cur) + ' - ' + s[1]], [], ['N° Marché', ENE.forage.marche], ['Commune', cur.lieu || ''], ['N° Affaire', cur.affaire || ''], ["Chargé d'affaires", (cur.e && cur.e.charge) || ''], ['Série', ENE[key].serie], ['Date', F.fmtDate(cur.date)], ['N° Devis', cur.num || ''], []];
+        var aoa = [['ESTIMATION ENEDIS - ' + regionDe(cur) + ' - ' + s[1]], [], ['N° Marché', ENE.forage.marche], ['Commune', cur.lieu || ''], ['N° Affaire', cur.affaire || ''], ["Chargé d'affaires", (cur.e && (cur.e.chargeCl != null ? cur.e.chargeCl : cur.e.charge)) || ''], ['Série', ENE[key].serie], ['Date', F.fmtDate(cur.date)], ['N° Devis', cur.num || ''], []];
         aoa.push(['Chapitre', 'N° Service', 'Désignation', 'Unité', 'Nombre de points', 'Quantité', 'Total points']);
         var first = aoa.length + 1, feu = '', chap = '';
         CAT_E.forEach(function (r) {
@@ -960,7 +1161,7 @@
       });
       if (wb.SheetNames.length === 0) { pdfMsg('Aucune ligne chiffrée à exporter.', true); return; }
     } else {
-      var a2 = [['ESTIMATION FORAGE DIRIGÉ - GRDF AURA'], [], ['Titulaire', 'FOR-DRILL N°60027680'], ['Marché', 'D40BTGACG0 - SE AURA & PACA forage dirigé complexe'], ['Commande', cur.commande || ''], ['Affaire n°', cur.affaire || ''], ["Chargé d'affaires", cur.charge || ''], ['Lieu', cur.lieu || ''], ['Date', F.fmtDate(cur.date)], ['Devis n°', cur.num || ''], []];
+      var a2 = [['ESTIMATION FORAGE DIRIGÉ - GRDF AURA'], [], ['Titulaire', 'FOR-DRILL N°60027680'], ['Marché', 'D40BTGACG0 - SE AURA & PACA forage dirigé complexe'], ['Commande', cur.commande || ''], ['Affaire n°', cur.affaire || ''], ["Chargé d'affaires", (cur.chargeCl != null ? cur.chargeCl : cur.charge) || ''], ['Lieu', cur.lieu || ''], ['Date', F.fmtDate(cur.date)], ['Devis n°', cur.num || ''], []];
       a2.push(['Chapitre', 'N° FS', 'Désignation', 'Unité', 'Prix remis (€)', 'Quantité', 'Total (€)']);
       var first2 = a2.length + 1, chap2 = '';
       CAT_G.forEach(function (r) {
@@ -1053,7 +1254,7 @@
     sauvMsg('');
     if (!quotes.length) { sauvMsg("Il n'y a encore aucun devis à sauvegarder."); return; }
     if (!dl) { sauvMsg("L'enregistrement de fichier n'est pas disponible dans cette vue. Ouvre l'appli depuis Claude, connecté à ton compte.", true); return; }
-    var data = { app: 'devis-fordrill', version: 1, exporte: new Date().toISOString(), devis: quotes, tarifs: T };
+    var data = { app: 'devis-fordrill', version: 1, exporte: new Date().toISOString(), devis: quotes, tarifs: T, clients: clients };
     var blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
     dl.save({ filename: 'Sauvegarde devis For-Drill ' + today() + '.json', data: blob }).then(function () {
       try { localStorage.setItem(KEY_EXPORT, String(Date.now())); } catch (e) {}
@@ -1073,6 +1274,16 @@
       qty: {}, imgs: [null, null], updated: Number(x.updated) || 0
     };
     if (x.region) q.region = regionDe(x);
+    if (x.chargeCl != null) q.chargeCl = String(x.chargeCl).slice(0, 80);
+    if (x.clientId) q.clientId = String(x.clientId).slice(0, 40);
+    if (Number(x.envoyeLe) > 0) q.envoyeLe = Number(x.envoyeLe);
+    if (x.photosPdf === false) q.photosPdf = false;
+    if (Array.isArray(x.photos)) {
+      q.photos = [];
+      x.photos.slice(0, MAX_PHOTOS).forEach(function (p) {
+        if (p && typeof p.data === 'string' && /^data:image\/jpeg;base64,/.test(p.data) && p.w > 0 && p.h > 0) q.photos.push({ data: p.data, w: Number(p.w), h: Number(p.h), leg: String(p.leg || '').slice(0, 60) });
+      });
+    }
     if (x.num) q.num = String(x.num).slice(0, 30);
     if (x.notes) q.notes = String(x.notes).slice(0, 5000);
     if (x.sig && typeof x.sig === 'object') {
@@ -1108,6 +1319,10 @@
         var tv = tValide(d.tarifs);
         if (Object.keys(tv.grdf).length + Object.keys(tv.pts).length + Object.keys(tv.reval).length + Object.keys(tv.zones).length || tv.det != null) { T = tv; appliquerTarifs(); sauverTarifs(); tarifsTxt = ' Tarifs restaurés.'; }
       }
+      if (Array.isArray(d.clients)) {
+        d.clients.forEach(function (x) { var c = clientValide(x); if (c && !clients.some(function (o) { return o.id === c.id; })) clients.push(c); });
+        sauverClients(); remplirClients();
+      }
       d.devis.forEach(function (x) {
         var q = devisValide(x); if (!q) { ignores++; return; }
         var i = -1; quotes.forEach(function (o, k) { if (o.id === q.id) i = k; });
@@ -1137,7 +1352,7 @@
     if (cur.affaire) ref.push('affaire ' + cur.affaire);
     if (cur.commande && model === 'grdf') ref.push('commande ' + cur.commande);
     if (cur.lieu) ref.push((model === 'enedis' ? 'commune : ' : 'lieu : ') + cur.lieu);
-    var nom = model === 'enedis' ? (cur.e && cur.e.charge ? cur.e.charge.split(' ').reverse().join(' ') : 'Yoann VIDONI') : (cur.charge || 'Yoann VIDONI');
+    var nom = nomUsuel(model === 'enedis' ? (cur.e && cur.e.charge) : cur.charge) || 'Yoann VIDONI';
     var l = ['Bonjour,', '', "Veuillez trouver ci-joint l'estimation " + (model === 'enedis' ? 'de coût' : 'de forage dirigé') + (ref.length ? ' (' + ref.join(', ') + ')' : '') + '.', '', 'Je reste à votre disposition pour toute précision.', '', 'Cordialement,', '',
       nom, "Chargé d'affaires", 'For-Drill - Forage dirigé', '336-452 Impasse des Artisans, 84170 Monteux',
       'Mobile : +33 (0)7 89 27 98 61 - Standard : +33 (0)4 90 60 05 11', 'vidoni@for-drill.com'];
@@ -1178,6 +1393,8 @@
         var op = document.createElement('option'); op.value = o; op.textContent = o; s.appendChild(op);
       });
     });
+    var g = $('f-charge');
+    [''].concat(OPTS.charge).forEach(function (o) { var op = document.createElement('option'); op.value = o; op.textContent = o || '— Choisir —'; g.appendChild(op); });
   }
   function onChampE(e) {
     if (!cur || model !== 'enedis') return;
@@ -1199,8 +1416,11 @@
     chargerTarifs();
     chargerFavs();
     chargerDests();
+    chargerClients();
     remplirListes();
+    remplirClients();
     setModel('grdf');
+    brancherPlus();
 
     document.addEventListener('click', function (e) {
       var b = e.target.closest('[data-vue]');
@@ -1216,7 +1436,7 @@
     $('stat').addEventListener('click', function (e) {
       var s = e.target.closest('[data-st]');
       if (s && statCible) {
-        statCible.statut = s.dataset.st; statCible.updated = Date.now();
+        poserStatut(statCible, s.dataset.st); statCible.updated = Date.now();
         if (cur === statCible) $('f-statut').value = statCible.statut;
         saveNow(); $('stat').hidden = true; statCible = null; renderListes();
       } else if (e.target.closest('#stat-ouvrir')) {
@@ -1266,15 +1486,16 @@
       if (emailOk(v) && dests.indexOf(v) < 0) { dests.unshift(v); dests = dests.slice(0, 30); sauverDests(); renderDest(); majMem(); mailMsg('Adresse mémorisée.'); }
     });
     document.addEventListener('click', function (e) { var b = e.target.closest('[data-mic]'); if (b) dicter(b); });
-    $('f-statut').addEventListener('change', function (e) { if (cur) { cur.statut = e.target.value; saveSoon(); } });
+    $('f-statut').addEventListener('change', function (e) { if (cur) { poserStatut(cur, e.target.value); saveSoon(); } });
     $('btn-favs').addEventListener('click', function () { favMode = !favMode; $('recherche').value = ''; afficherRecherche(); });
     $('rappel-sauv').addEventListener('click', function () { montrer('devis'); });
     $('m-to').addEventListener('input', function (e) { if (!cur) return; majMem(); cur.mail = cur.mail || {}; cur.mail.to = e.target.value; majLienMail(); saveSoon(); });
     $('m-objet').addEventListener('input', function (e) { if (!cur) return; cur.mail = cur.mail || {}; cur.mail.objet = e.target.value; majLienMail(); saveSoon(); });
     $('m-corps').addEventListener('input', function (e) { if (!cur) return; cur.mail = cur.mail || {}; cur.mail.corps = e.target.value; majLienMail(); saveSoon(); });
     $('m-ouvrir').addEventListener('click', function () {
+      if (cur && statutDe(cur) === 'envoye') { cur.envoyeLe = Date.now(); saveNow(); return; }
       if (!cur || statutDe(cur) !== 'brouillon') return;
-      cur.statut = 'envoye'; $('f-statut').value = 'envoye'; saveNow();
+      poserStatut(cur, 'envoye'); $('f-statut').value = 'envoye'; saveNow();
       mailMsg('Le devis est passé en « Envoyé ». Pense à joindre le PDF dans ta messagerie.');
     });
     $('m-copier').addEventListener('click', copierMail);
@@ -1284,7 +1505,7 @@
       renderMail(); saveSoon(); mailMsg('Texte automatique remis.');
     });
 
-    ['commande', 'affaire', 'charge', 'lieu', 'date'].forEach(function (k) {
+    ['commande', 'affaire', 'charge', 'chargeCl', 'lieu', 'date'].forEach(function (k) {
       $('f-' + k).addEventListener('input', function (e) { if (!cur) return; cur[k] = e.target.value; majTitre(); saveSoon(); });
     });
     document.querySelectorAll('[data-e]').forEach(function (f) {
