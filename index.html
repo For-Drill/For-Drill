@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Devis For-Drill</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e3a7a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Devis">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+<script src="jspdf.min.js"></script>
+<script src="jspdf-autotable.min.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="haut">
+    <img src="logo.jpg" alt="Logo For-Drill">
+    <div>
+      <div class="nom">For-Drill</div>
+      <div class="sous">Forage dirigé · Devis chantier</div>
+    </div>
+  </header>
+
+  <main id="principal">
+    <p class="msg err" id="msg-stock" role="status" hidden></p>
+    <!-- Accueil -->
+    <section class="vue actif" id="v-accueil" aria-label="Accueil">
+      <div>
+        <h1>Bonjour Yoann</h1>
+        <p class="vide" style="margin-top:6px">Remplis l'estimation depuis le chantier, le PDF se génère sur ton téléphone.</p>
+      </div>
+      <button class="btn" type="button" id="btn-nouveau">+ Nouveau devis</button>
+      <div class="bloc relance" id="relance-accueil" hidden>
+        <h2>À relancer</h2>
+        <p class="vide" id="relance-txt"></p>
+        <ul class="liste" id="relance-liste"></ul>
+      </div>
+      <div class="bloc" id="recap-accueil" hidden>
+        <h2>Récapitulatif</h2>
+        <table class="tab-recap">
+          <thead><tr><th scope="col">Statut</th><th scope="col" class="nb">Devis</th><th scope="col" class="mt">Montant</th></tr></thead>
+          <tbody id="recap-accueil-corps"></tbody>
+          <tfoot id="recap-accueil-pied"></tfoot>
+        </table>
+        <p class="vide" style="font-size:.8rem;margin-top:8px">Touche un statut pour voir ces devis.</p>
+      </div>
+      <p class="msg" id="rappel-sauv" hidden>Pense à sauvegarder tes devis : va dans « Devis », bloc « Sauvegarde ».</p>
+      <div class="bloc">
+        <h2>Derniers devis</h2>
+        <ul class="liste" id="liste-recents"></ul>
+        <p class="vide" id="vide-recents">Aucun devis pour l'instant. Le premier que tu crées apparaît ici.</p>
+      </div>
+    </section>
+
+    <!-- Liste des devis -->
+    <section class="vue" id="v-devis" aria-label="Mes devis">
+      <h1>Mes devis</h1>
+      <div class="recherche"><input id="l-recherche" type="search" placeholder="Chercher un devis : commune, affaire, modèle…" aria-label="Chercher un devis" autocomplete="off"></div>
+      <div class="filtres" id="l-filtres"></div>
+      <ul class="liste" id="liste-devis"></ul>
+      <p class="vide" id="vide-devis">Aucun devis enregistré.</p>
+      <button class="btn" type="button" id="btn-nouveau2">+ Nouveau devis</button>
+      <div class="bloc" id="sauv-bloc">
+        <h2>Sauvegarde</h2>
+        <p class="vide">Enregistre tous tes devis (plans compris) dans un fichier, à garder dans Drive ou à t'envoyer. « Restaurer » remet les devis d'un fichier sur ce téléphone sans effacer ceux qui y sont déjà.</p>
+        <div class="acts">
+          <button class="btn petit" type="button" id="btn-export">Sauvegarder mes devis</button>
+          <label class="btn sec petit" for="imp-file" style="cursor:pointer">Restaurer un fichier</label>
+          <input id="imp-file" type="file" accept=".json,application/json">
+        </div>
+        <p class="vide" style="margin-top:14px">Le tableau Excel liste tous les devis, avec toutes leurs informations, et détaille chaque ligne chiffrée sur une seconde feuille.</p>
+        <div class="acts"><button class="btn sec petit" type="button" id="btn-export-xlsx">Exporter tous les devis en Excel</button></div>
+        <p class="vide" id="sauv-msg" role="status" hidden></p>
+      </div>
+    </section>
+
+    <!-- Bilan -->
+    <section class="vue" id="v-bilan" aria-label="Bilan">
+      <h1>Bilan</h1>
+      <p class="vide" id="bilan-vide">Aucun devis pour l'instant. Le bilan apparaît dès le premier devis.</p>
+      <div id="bilan-corps"></div>
+    </section>
+
+    <!-- Éditeur de devis -->
+    <section class="vue" id="v-editeur" aria-label="Devis">
+      <div class="ed-haut">
+        <button class="lien" type="button" data-vue="devis">‹ Mes devis</button>
+        <h1 id="ed-titre">Estimation forage dirigé</h1>
+      </div>
+      <div class="onglets" role="tablist" aria-label="Étapes du devis">
+        <button type="button" role="tab" data-tab="infos" aria-selected="true">Infos</button>
+        <button type="button" role="tab" data-tab="postes" aria-selected="false">Postes</button>
+        <button type="button" role="tab" data-tab="plans" aria-selected="false">Plans</button>
+        <button type="button" role="tab" data-tab="recap" aria-selected="false">Récap</button>
+      </div>
+
+      <div class="panneau actif" id="p-infos" role="tabpanel">
+        <div class="bloc" data-m="grdf">
+          <div class="fixe"><span class="et">Titulaire</span><span class="val">FOR-DRILL N°60027680</span></div>
+          <div class="fixe" style="margin-top:10px"><span class="et">Marché</span><span class="val">D40BTGACG0 - SE AURA &amp; PACA forage dirigé complexe</span></div>
+        </div>
+        <div class="bloc" data-m="enedis">
+          <div class="fixe"><span class="et">N° Marché</span><span class="val">ECG2195080</span></div>
+          <div class="fixe" style="margin-top:10px"><span class="et">Séries</span><span class="val">Forage S7000 2024A · Détection S4650 - 2021A</span></div>
+        </div>
+        <div class="champ" data-m="grdf"><label for="f-commande">Commande</label><input id="f-commande" autocomplete="off" placeholder="N° de commande"></div>
+        <div class="champ"><label for="f-client">Client</label><select id="f-client"></select><input id="f-clientLibre" type="text" placeholder="Nom du client (saisie libre)" autocomplete="off" hidden style="margin-top:6px"><p class="vide" id="f-client-info" style="font-size:.85rem" hidden></p></div>
+        <div class="champ" data-m="prive"><label for="f-clAdr">Nom et adresse du client (sur le devis)</label><textarea id="f-clAdr" rows="4" placeholder="Nom de l'entreprise&#10;Adresse"></textarea></div>
+        <div class="champ"><label for="f-affaire" id="lbl-affaire">Affaire n°</label><input id="f-affaire" autocomplete="off" placeholder="N° d'affaire"></div>
+        <div class="champ" data-m="grdf prive"><label for="f-chargeCl" id="lbl-chargecl">Chargé d'affaires GRDF</label><input id="f-chargeCl" autocomplete="off" placeholder="À remplir"></div>
+        <div class="champ" data-m="grdf prive"><label for="f-charge">Chargé d'affaires For-Drill</label><select id="f-charge"></select></div>
+        <div class="champ" data-m="enedis"><label for="e-chargecl">Chargé d'affaires ENEDIS</label><input id="e-chargecl" data-e="chargeCl" autocomplete="off" placeholder="À remplir"></div>
+        <div class="champ" data-m="enedis"><label for="e-charge">Chargé d'affaires For-Drill</label><select id="e-charge" data-e="charge"></select></div>
+        <div class="champ"><label for="f-lieu" id="lbl-lieu">Lieu</label><input id="f-lieu" autocomplete="off" placeholder="Rue, commune"></div>
+        <div class="champ" data-m="prive"><label for="f-intitule">Intitulé du forage <button type="button" class="mic" data-mic="f-intitule" hidden aria-label="Dicter">🎤 Dicter</button></label><textarea id="f-intitule" rows="3" placeholder="1 forage dirigé - Commune - Adresse - Pose de ... sur ..."></textarea></div>
+        <div class="champ"><label for="f-num">N° de devis</label><input id="f-num" autocomplete="off" placeholder="FD-2026-001"></div>
+        <div class="champ"><label for="f-date">Date</label><input id="f-date" type="date"></div>
+        <div class="champ"><label for="f-notes">Notes de visite <button type="button" class="mic" data-mic="f-notes" hidden aria-label="Dicter">🎤 Dicter</button></label><textarea id="f-notes" rows="4" placeholder="Accès, réseaux repérés, remarques du client… (ne figure pas sur le PDF)"></textarea><span class="vide" style="font-size:.8rem">Astuce : sur téléphone, le micro du clavier marche dans tous les champs.</span></div>
+        <div class="champ"><label for="f-statut">Statut du devis</label><select id="f-statut"><option value="brouillon">Brouillon</option><option value="envoye">Envoyé</option><option value="accepte">Accepté</option><option value="refuse">Refusé</option></select></div>
+
+        <div data-m="enedis" class="groupe">
+          <h2>Lettre d'introduction</h2>
+          <div class="champ"><label for="e-salut">Formule d'appel</label><select id="e-salut" data-e="salut"></select></div>
+          <div class="champ"><label for="e-intro">Phrase d'introduction</label><select id="e-intro" data-e="intro"></select></div>
+          <div class="champ"><label for="e-nb1">Pour la réalisation</label>
+            <div class="duo"><select id="e-nb1" data-e="nb1" aria-label="Nombre"></select><select id="e-objet" data-e="objet" aria-label="Objet"></select></div></div>
+          <div class="champ"><label for="e-nb2">Destiné à la pose</label>
+            <div class="duo"><select id="e-nb2" data-e="nb2" aria-label="Nombre"></select><select id="e-diam" data-e="diam" aria-label="Diamètre"></select></div></div>
+          <div class="champ"><label for="e-longueur">Longueur d'environ (ml)</label><input id="e-longueur" data-e="longueur" inputmode="decimal" autocomplete="off"></div>
+          <div class="champ"><label for="e-cloture">Phrase de fin</label><select id="e-cloture" data-e="cloture"></select></div>
+          <div class="champ"><label for="e-imgtitre">Titre de la page des plans</label><select id="e-imgtitre" data-e="imgTitre"></select></div>
+          <h2>Prix du point</h2>
+          <div class="champ"><label for="e-zone">Zone du forage</label><select id="e-zone" data-e="zone"></select></div>
+          <div class="duo">
+            <div class="champ"><label for="e-prixf">Point forage (€)</label><input id="e-prixf" data-e="prixForage" inputmode="decimal" autocomplete="off"></div>
+            <div class="champ"><label for="e-prixd">Point détection (€)</label><input id="e-prixd" data-e="prixDetection" inputmode="decimal" autocomplete="off"></div>
+          </div>
+          <p class="vide" id="e-hint-zone" style="font-size:.85rem"></p>
+        </div>
+        <button class="btn" type="button" data-goto="postes">Choisir les postes</button>
+      </div>
+
+      <div class="panneau" id="p-postes" role="tabpanel">
+        <div class="recherche rech-fav"><button class="btn sec petit" type="button" id="btn-favs" aria-pressed="false">★ Favoris</button><input id="recherche" type="search" placeholder="Chercher : classe B, 160, zone urbaine, 40014231…" aria-label="Chercher un poste" autocomplete="off"></div>
+        <div id="resultats" hidden></div>
+        <div id="chapitres"></div>
+      </div>
+
+      <div class="panneau" id="p-plans" role="tabpanel">
+        <p class="msg">Ajoute les plans pris sur place ou en galerie. Ils sont placés en dernière page du PDF, au-dessus des signatures.</p>
+        <div class="bloc" id="carte-bloc">
+          <h2>Vue satellite</h2>
+          <p class="vide">1. Ouvre Google Earth sur le chantier. 2. Fais une capture d'écran. 3. Reviens ici, « Ajouter une image », puis « Dessiner dessus » pour tracer le forage.</p>
+          <div class="acts">
+            <a class="btn petit" id="carte-lien" href="https://earth.google.com/web/" target="_blank" rel="noopener">Ouvrir Google Earth</a>
+            <button class="btn sec petit" type="button" id="carte-gps">Utiliser ma position</button>
+          </div>
+          <p class="vide" id="carte-msg" hidden></p>
+        </div>
+        <div class="bloc slot" id="slot-0">
+          <h2 id="slot-t0">Vue forage (plan)</h2>
+          <img alt="" hidden>
+          <div class="acts">
+            <label class="btn sec petit" for="img-0" style="cursor:pointer">Ajouter une image</label>
+            <input id="img-0" type="file" accept="image/*">
+            <label class="btn sec petit" for="cam-0" style="cursor:pointer">Prendre une photo</label>
+            <input id="cam-0" type="file" accept="image/*" capture="environment">
+            <button class="btn petit" type="button" data-dessin="0" hidden>Dessiner dessus</button>
+            <button class="btn sec petit" type="button" data-sup-img="0" hidden>Retirer</button>
+          </div>
+        </div>
+        <div class="bloc slot" id="slot-1">
+          <h2 id="slot-t1">Profil en long</h2>
+          <img alt="" hidden>
+          <div class="acts">
+            <label class="btn sec petit" for="img-1" style="cursor:pointer">Ajouter une image</label>
+            <input id="img-1" type="file" accept="image/*">
+            <label class="btn sec petit" for="cam-1" style="cursor:pointer">Prendre une photo</label>
+            <input id="cam-1" type="file" accept="image/*" capture="environment">
+            <button class="btn petit" type="button" data-dessin="1" hidden>Dessiner dessus</button>
+            <button class="btn sec petit" type="button" data-sup-img="1" hidden>Retirer</button>
+          </div>
+        </div>
+        <div class="bloc" id="photos-bloc">
+          <h2>Photos du chantier <span class="vide" id="ph-n" style="font-size:.9rem"></span></h2>
+          <p class="vide">Elles s'ajoutent à la fin du PDF, 4 par page, avec leur légende. 6 photos au maximum.</p>
+          <div class="photos-grille" id="photos-liste"></div>
+          <div class="acts">
+            <label class="btn sec petit" for="ph-cam" style="cursor:pointer">Prendre une photo</label>
+            <input id="ph-cam" type="file" accept="image/*" capture="environment">
+            <label class="btn sec petit" for="ph-gal" style="cursor:pointer">Ajouter des photos</label>
+            <input id="ph-gal" type="file" accept="image/*" multiple>
+          </div>
+          <label class="coche" id="ph-pdf-ligne" hidden><input type="checkbox" id="ph-pdf" checked> Joindre les photos au PDF</label>
+          <p class="vide" id="ph-msg" role="status" hidden></p>
+        </div>
+      </div>
+
+      <div class="panneau" id="p-recap" role="tabpanel">
+        <div class="bloc">
+          <div class="total-g"><span class="vide">Total</span><span class="m" id="recap-total">0,00 €</span></div>
+          <div id="recap-lignes" style="margin-top:8px"></div>
+          <p class="vide" id="recap-vide">Aucun poste chiffré. Va dans « Postes » pour saisir des quantités.</p>
+        </div>
+        <div class="bloc" id="sig-bloc">
+          <h2>Signatures</h2>
+          <p class="vide" style="font-size:.88rem">Le client ou toi signez du doigt : la signature est placée dans le cadre d'acceptation du PDF.</p>
+          <div class="sig-ligne"><div class="sig-info"><strong>Signature du client</strong><span class="vide" id="sig-client-txt">Pas encore signé</span></div>
+            <img id="sig-client-img" alt="Signature du client" hidden>
+            <div class="acts"><button class="btn sec petit" type="button" data-sig="client">Signer</button><button class="btn sec petit" type="button" data-sig-eff="client" hidden>Effacer</button></div></div>
+          <div class="sig-ligne"><div class="sig-info"><strong>Signature For-Drill</strong><span class="vide" id="sig-ent-txt">Pas encore signé</span></div>
+            <img id="sig-ent-img" alt="Signature For-Drill" hidden>
+            <div class="acts"><button class="btn sec petit" type="button" data-sig="ent">Signer</button><button class="btn sec petit" type="button" data-sig-eff="ent" hidden>Effacer</button></div></div>
+        </div>
+        <button class="btn" type="button" id="btn-pdf">Télécharger le PDF</button>
+        <button class="btn sec" type="button" id="btn-xlsx">Exporter en Excel (.xlsx)</button>
+        <button class="btn sec" type="button" id="btn-partager" hidden>Partager le PDF (mail, WhatsApp, Drive…)</button>
+        <p class="msg" id="pdf-msg" role="status" hidden></p>
+        <div class="bloc" id="mail-bloc">
+          <h2>Envoyer par mail</h2>
+          <div class="champ"><label for="m-to">Destinataire</label><input id="m-to" type="email" inputmode="email" autocomplete="off" placeholder="Adresse e-mail du destinataire"><div class="filtres" id="m-dest"></div><div class="acts"><button class="btn sec petit" type="button" id="m-mem" hidden>Mémoriser cette adresse</button></div></div>
+          <div class="champ"><label for="m-objet">Objet</label><input id="m-objet" autocomplete="off"></div>
+          <div class="champ"><label for="m-corps">Message <button type="button" class="mic" data-mic="m-corps" hidden aria-label="Dicter">🎤 Dicter</button></label><textarea id="m-corps" rows="11"></textarea></div>
+          <p class="vide" style="font-size:.88rem">Le PDF ne peut pas se joindre tout seul : télécharge-le d'abord, puis ajoute-le au mail dans ta messagerie.</p>
+          <a class="btn" id="m-ouvrir" href="mailto:">Ouvrir dans la messagerie</a>
+          <button class="btn sec" type="button" id="m-copier">Copier le message</button>
+          <button class="lien" type="button" id="m-reset">Remettre le texte automatique</button>
+          <p class="msg" id="m-msg" role="status" hidden></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Clients -->
+    <section class="vue" id="v-clients" aria-label="Fiches clients">
+      <button class="lien" type="button" data-vue="entreprise">‹ Entreprise</button>
+      <h1>Fiches clients</h1>
+      <p class="vide">Dans un devis, le menu « Client » remplit le chargé d'affaires du client et l'adresse du mail.</p>
+      <div class="bloc">
+        <h2 id="cl-titre">Nouveau client</h2>
+        <div class="champ"><label for="cl-nom">Nom du client</label><input id="cl-nom" autocomplete="off" placeholder="Ex. GRDF AURA, ENEDIS Bourgogne"></div>
+        <div class="champ" style="margin-top:10px"><label for="cl-charge">Chargé d'affaires</label><input id="cl-charge" autocomplete="off" placeholder="Nom du contact"></div>
+        <div class="champ" style="margin-top:10px"><label for="cl-mail">E-mail</label><input id="cl-mail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+        <div class="champ" style="margin-top:10px"><label for="cl-tel">Téléphone</label><input id="cl-tel" type="tel" inputmode="tel" autocomplete="off"></div>
+        <div class="acts" style="margin-top:12px">
+          <button class="btn petit" type="button" id="cl-enreg">Enregistrer</button>
+          <button class="btn sec petit" type="button" id="cl-annule" hidden>Annuler</button>
+        </div>
+        <p class="msg" id="cl-msg" role="status" hidden style="margin-top:10px"></p>
+      </div>
+      <div class="bloc" style="margin-top:14px">
+        <h2>Mes clients</h2>
+        <ul class="cl-liste" id="cl-liste"></ul>
+        <p class="vide" id="cl-vide">Aucun client enregistré.</p>
+      </div>
+    </section>
+
+    <!-- Tarifs -->
+    <section class="vue" id="v-tarifs" aria-label="Tarifs">
+      <button class="lien" type="button" data-vue="entreprise">‹ Entreprise</button>
+      <h1>Tarifs</h1>
+      <p class="vide">Les changements s'appliquent aux totaux de tous les devis. Les prix du point (HZU, EZU, détection) ne servent que pour les nouveaux devis : un devis existant garde le sien.</p>
+      <div class="bloc">
+        <h2>Prix du point ENEDIS</h2>
+        <div class="duo">
+          <div class="champ"><label for="t-hzu">HZU (€)</label><input id="t-hzu" data-tz="HZU" inputmode="decimal" autocomplete="off"></div>
+          <div class="champ"><label for="t-ezu">EZU (€)</label><input id="t-ezu" data-tz="EZU" inputmode="decimal" autocomplete="off"></div>
+        </div>
+        <div class="champ" style="margin-top:10px"><label for="t-det">Détection (€)</label><input id="t-det" data-tz="DET" inputmode="decimal" autocomplete="off"></div>
+      </div>
+      <div class="bloc">
+        <h2>Revalorisations ENEDIS</h2>
+        <div id="t-reval"></div>
+      </div>
+      <div class="bloc">
+        <h2>Prix et points par poste</h2>
+        <div class="rech-fav"><div class="champ" style="flex:1"><label for="t-rech">Rechercher un poste</label><input id="t-rech" type="search" autocomplete="off" placeholder="Code ou mot du libellé"></div></div>
+        <div id="t-mod" style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap"></div>
+        <div id="t-liste"></div>
+      </div>
+      <button class="btn sec" type="button" id="t-reset">Rétablir les tarifs d'origine</button>
+      <p class="msg" id="t-msg" role="status" hidden style="margin-top:12px"></p>
+    </section>
+
+    <!-- Entreprise -->
+    <section class="vue" id="v-entreprise" aria-label="Entreprise">
+      <h1>Entreprise</h1>
+      <img class="carte-img" src="carte-visite.png" alt="Carte de visite de Yoann Vidoni, chargé d'affaires chez For-Drill">
+      <div class="bloc">
+        <h2>Yoann Vidoni</h2>
+        <p class="vide" style="margin-bottom:12px">Chargé d'affaires · For-Drill, forage dirigé</p>
+        <ul class="coord">
+          <li><span class="et">Adresse</span><span class="val">336-452 Impasse des Artisans<br>84170 Monteux, France</span></li>
+          <li><span class="et">Mobile</span><a href="tel:+33789279861">+33 (0)7 89 27 98 61</a></li>
+          <li><span class="et">Standard</span><a href="tel:+33490600511">+33 (0)4 90 60 05 11</a></li>
+          <li><span class="et">E-mail</span><a href="mailto:vidoni@for-drill.com">vidoni@for-drill.com</a></li>
+        </ul>
+      </div>
+      <div class="bloc qr-bloc">
+        <h2>Ajouter Yoann aux contacts</h2>
+        <img class="qr-img" src="qr-yoann.svg" alt="QR code de la carte de contact de Yoann Vidoni" width="280" height="280">
+        <p class="vide">Scanne avec l'appareil photo du téléphone : la fiche contact (nom, mobile, standard, e-mail, adresse) s'ajoute en un geste.</p>
+      </div>
+      <button class="btn sec" type="button" data-vue="clients" style="margin-top:14px">Fiches clients</button>
+      <button class="btn sec" type="button" data-vue="tarifs" style="margin-top:10px">Modifier les tarifs</button>
+      <div class="devise">Un partenariat sans obstacles</div>
+    <p class="version">Version 21 · décembre 2026</p>
+    </section>
+  </main>
+
+  <div class="barre" id="barre">
+    <div><div class="bt" id="barre-n">0 ligne</div><div class="bm" id="barre-total">0,00 €</div></div>
+    <button class="btn" type="button" id="barre-btn">Récap et PDF</button>
+  </div>
+
+  <nav class="nav" aria-label="Navigation">
+    <button type="button" data-vue="accueil" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Accueil</button>
+    <button type="button" data-vue="devis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h7"/></svg>Devis</button>
+    <button type="button" data-vue="bilan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>Bilan</button>
+    <button type="button" data-vue="entreprise"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.6 2-2.2 3-2.2s2.4.6 3 2.2M14 10h4M14 14h4"/></svg>Entreprise</button>
+  </nav>
+</div>
+
+<script src="catalogue.js"></script>
+<script src="catalogue-enedis.js"></script>
+<script src="catalogue-prive.js"></script>
+<script src="assets.js"></script>
+<script src="assets-enedis.js"></script>
+<script src="pdf-annexe.js"></script>
+<script src="pdf.js"></script>
+<script src="pdf-enedis.js"></script>
+<script src="pdf-prive.js"></script>
+
+<div id="dr" class="dr" hidden role="dialog" aria-label="Dessiner sur l'image">
+  <div class="dr-haut">
+    <button type="button" id="dr-close">Fermer</button>
+    <span class="dr-sp"></span>
+    <button type="button" id="dr-undo">Annuler</button>
+    <button type="button" id="dr-clear">Tout effacer</button>
+    <button type="button" id="dr-ok" class="dr-ok">Enregistrer</button>
+  </div>
+  <div class="dr-zone"><canvas id="dr-cv"></canvas></div>
+  <p class="dr-msg" id="dr-msg" role="status" hidden></p>
+  <div class="dr-texte" id="dr-texte" hidden>
+    <input id="dr-texte-in" type="text" placeholder="Texte, ex. Ø 160 – 60 ml" autocomplete="off">
+    <button type="button" id="dr-texte-ok" class="dr-ok">Ajouter</button>
+    <button type="button" id="dr-texte-no">Annuler</button>
+  </div>
+  <div class="dr-bas">
+    <div id="dr-sond" class="dr-rang" hidden></div>
+    <div id="dr-outils" class="dr-rang"></div>
+    <div class="dr-rang2"><div id="dr-couleurs"></div><div id="dr-tailles"></div></div>
+  </div>
+</div>
+<div id="choix" class="choix" hidden role="dialog" aria-label="Choisir le modèle du devis">
+  <div class="choix-fond" data-fermer-choix></div>
+  <div class="choix-feuille">
+    <h2>Quel modèle de devis ?</h2>
+    <button class="btn" type="button" data-new="grdf">GRDF - AURA</button>
+    <button class="btn" type="button" data-new="AFC">ENEDIS - AFC</button>
+    <button class="btn" type="button" data-new="AUVERGNE">ENEDIS - AUVERGNE</button>
+    <button class="btn" type="button" data-new="CVL">ENEDIS - CVL</button>
+    <button class="btn" type="button" data-new="PDL">ENEDIS - PDL</button>
+    <button class="btn" type="button" data-new="prive">Entreprises privées</button>
+    <button class="btn sec" type="button" data-fermer-choix>Annuler</button>
+  </div>
+</div>
+<div class="choix" id="stat" hidden>
+  <div class="choix-fond" data-fermer-stat></div>
+  <div class="choix-feuille" role="dialog" aria-modal="true" aria-labelledby="stat-t">
+    <h2 id="stat-t">Statut du devis</h2>
+    <p class="vide" id="stat-s" style="margin:0 0 4px"></p>
+    <div id="stat-opts" style="display:flex;flex-direction:column;gap:10px"></div>
+    <button class="btn sec" type="button" id="stat-ouvrir">Ouvrir le devis</button>
+    <button class="lien" type="button" data-fermer-stat>Fermer</button>
+  </div>
+</div>
+<div id="sg" class="dr" hidden role="dialog" aria-label="Signature">
+  <div class="dr-haut">
+    <button type="button" id="sg-close">Annuler</button>
+    <span class="dr-sp" id="sg-titre" style="font-weight:700;text-align:center"></span>
+    <button type="button" id="sg-clear">Effacer</button>
+    <button type="button" id="sg-ok" class="dr-ok">Valider</button>
+  </div>
+  <div class="dr-zone sg-zone"><div class="sg-cadre"><canvas id="sg-cv"></canvas><span id="sg-hint" class="sg-hint">Signe ici avec le doigt</span></div></div>
+  <div class="dr-texte">
+    <input id="sg-nom" type="text" placeholder="Nom du signataire" autocomplete="off">
+  </div>
+  <p id="sg-msg" class="sg-msg" role="status"></p>
+</div>
+<script src="xlsx.min.js"></script>
+<script src="draw.js"></script>
+<script src="sign.js"></script>
+<script src="app.js"></script>
+<script>
+if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+</script>
+</body>
+</html>
